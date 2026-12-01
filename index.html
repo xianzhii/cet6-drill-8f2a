@@ -231,19 +231,20 @@ button{font-size:13px;cursor:pointer;border-radius:8px}
 <div class="practicebox">
 <div class="navrow"><div class="ttl">自测模式</div>
 <div style="display:flex;gap:8px">
-<button class="btn" onclick="startTest()">应用所选天单词</button>
+<button class="btn" onclick="startTest()">按每日顺序测试</button>
 <button class="btn" onclick="startReinforceTest()">强化训练</button>
 </div></div>
 <div class="setrow" id="testDayRow" style="flex-wrap:wrap;gap:6px;margin-bottom:6px">
-<span style="font-size:12px;color:#8a93a5">测试日期：</span>
+<span style="font-size:12px;color:#8a93a5">起点：</span>
 <select id="testDaySel" style="padding:3px 6px;border:1px solid #d8dee8;border-radius:6px;font-size:13px"></select>
-<span style="font-size:11px;color:#8a93a5">应用所选背诵日的全部单词；默认跟随当前背诵页，可手动切换</span>
+<span style="font-size:11px;color:#8a93a5">默认从第 1 天起，按每日词序依次取未测试过的单词，可手动指定起点天</span>
 </div>
 <div class="setrow" id="testCountRow" style="flex-wrap:wrap;gap:6px;margin-bottom:6px">
 <span style="font-size:12px;color:#8a93a5">本次测试数量：</span>
 <input id="testCountCustom" type="number" min="1" max="1933" step="1" style="width:76px;padding:3px 6px;border:1px solid #d8dee8;border-radius:6px;font-size:13px" placeholder="自定义">
+<button class="btn" onclick="applyTestCount()" style="font-size:12px;padding:4px 10px">应用</button>
 </div>
-<div class="hint-tip">"应用所选天单词"以所选日期（默认当前背诵页）的全部单词为题池，可在上方下拉选择任意背诵日；"强化训练"以全部未掌握+需复习单词为题池。两种模式共用同一答题面板与数量设置，均按所选数量随机抽取：答对累计连对5次判"已掌握"，答错标"未掌握"（连对清零重来）；所选词测完即结束。拼写训练保留在背诵板块，测试仅提供"单词选中文释义"。</div>
+<div class="hint-tip">测试按每日词序出题：默认从第 1 天第 1 词起，依次取"还没测试过"的单词，跨天往后推进；改完"本次测试数量"点"应用"即按新数量出题，且永远从下一个未测试的单词开始（测过的词不再重复出现）。答题结果实时保存：答对累计连对 5 次判"已掌握"，答错标"未掌握"（连对清零重来）。"强化训练"仍以全部未掌握+需复习单词为题池，按数量随机抽取。拼写训练保留在背诵板块，测试仅提供"单词选中文释义"。</div>
 <div class="qcard" id="testCard" style="display:none">
 <div class="qpos" id="tPos"></div>
 <div class="hint" id="tQ" style="font-size:22px;min-height:30px"></div>
@@ -296,11 +297,11 @@ var DATA = [[1736,"survey","v.","v. 调查；勘测 n. 调查；勘测"],[696,"e
 var N = DATA.length;
 var LS_KEY = 'cet6_vocab_v1';
 var st = {status:{}, curPage:0, perDay:50, bad:{}, wrong:{}, testCountPref:10, reinforce:{}, testMem:{}, testRun:{}, spMem:{}};
-try{ var saved = JSON.parse(localStorage.getItem(LS_KEY)||'null'); if(saved){ st.status = saved.status||{}; st.curPage = saved.curPage||0; st.perDay = saved.perDay||50; st.bad = saved.bad||{}; st.wrong = saved.wrong||{}; st.testCountPref = (typeof saved.testCountPref==='number' && saved.testCountPref>0)? saved.testCountPref : 10; st.reinforce = saved.reinforce||{}; st.testMem = saved.testMem||{}; st.spMem = saved.spMem||{}; if(saved.testRun && typeof saved.testRun==='object' && typeof saved.testRun.day==='number' && saved.testRun.q){ var _oldDay=saved.testRun.day; st.testRun={}; st.testRun[_oldDay]=saved.testRun; } else { st.testRun=saved.testRun||{}; } } }catch(e){}
+try{ var saved = JSON.parse(localStorage.getItem(LS_KEY)||'null'); if(saved){ st.status = saved.status||{}; st.curPage = saved.curPage||0; st.perDay = saved.perDay||50; st.bad = saved.bad||{}; st.wrong = saved.wrong||{}; st.testCountPref = (typeof saved.testCountPref==='number' && saved.testCountPref>0)? saved.testCountPref : 10; st.reinforce = saved.reinforce||{}; st.testMem = saved.testMem||{}; st.spMem = saved.spMem||{}; if(saved.testRun && typeof saved.testRun==='object' && typeof saved.testRun.day==='number' && saved.testRun.q){ var _oldDay=saved.testRun.day; st.testRun={}; st.testRun[_oldDay]=saved.testRun; } else { st.testRun = (saved.testRunVer===2)? (saved.testRun||{}) : {}; } } }catch(e){}
 var curPage = Math.min(st.curPage, days()-1);
 function days(){ return Math.max(1, Math.ceil(N / st.perDay)); }
 function pageWords(pi){ return DATA.slice(pi*st.perDay, Math.min(N,(pi+1)*st.perDay)); }
-function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({status:st.status, curPage:curPage, perDay:st.perDay, bad:st.bad||{}, wrong:st.wrong||{}, testCountPref:st.testCountPref, reinforce:st.reinforce||{}, testMem:st.testMem||{}, testRun:st.testRun||null, spMem:st.spMem||{}})); }catch(e){} }
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({status:st.status, curPage:curPage, perDay:st.perDay, bad:st.bad||{}, wrong:st.wrong||{}, testCountPref:st.testCountPref, reinforce:st.reinforce||{}, testMem:st.testMem||{}, testRun:st.testRun||null, testRunVer:2, spMem:st.spMem||{}})); }catch(e){} }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 /* ===== 朗读引擎：有道真人音频优先，英文语音 TTS 兜底 ===== */
 /* ---- 第一层音源：有道词典真人发音（在线） ---- */
@@ -743,7 +744,7 @@ function finishSpell(){
 }
 
 /* 测试 */
-var testMode='choice', testQ=[], testIdx=0, testOk=0, testAnsShown=false, testState=[], testAutoTimer=null, testSrc='', loopWrong=false, reinforceMode=false, testSeen=[], dayTestDay=-1;
+var testMode='choice', testQ=[], testIdx=0, testOk=0, testAnsShown=false, testState=[], testAutoTimer=null, testSrc='', loopWrong=false, reinforceMode=false, testSeen=[], dayTestDay=-1, testGoalN=0;
 var testRetryUsed=false; // 防误点：本题是否已用掉"重新选一次"的机会（每题进入时重置）
 function getTestCount(){
   var v=parseInt(document.getElementById('testCountCustom').value,10);
@@ -760,41 +761,59 @@ function refreshTestDaySel(){
   var opts='';
   for(var i=0;i<D;i++){
     var first=i*st.perDay+1, last=Math.min(N,(i+1)*st.perDay);
-    opts+='<option value="'+i+'">第 '+(i+1)+' 天（'+first+'-'+last+' 词）</option>';
+    opts+='<option value="'+i+'">从第 '+(i+1)+' 天起（'+first+'-'+last+' 词）</option>';
   }
   sel.innerHTML=opts;
   if(prev!=='' && Number(prev)>=0 && Number(prev)<D) sel.value=prev;
-  else sel.value=curPage;
+  else sel.value=0;
+}
+// 顺序词池：按每日词序（第1天第1词起）依次取"还没测试过"的单词，跨天往后推进；
+// 一轮全部测完后自动循环复用未掌握的词，仍按每日顺序，不再随机打乱
+function seqTestPool(startDay){
+  var D=days(), out=[], mark={}, k, i;
+  for(k=0;k<D;k++){
+    var ws=pageWords((startDay+k)%D);
+    for(i=0;i<ws.length;i++){
+      var num=ws[i][0];
+      if(mark[num]) continue; mark[num]=1;
+      if(testStatusOf(num)==='m') continue; // 测试已掌握，跳过
+      if(testMemGet(num)) continue;         // 测过的词跳过，保证顺序往后推进
+      out.push(ws[i]);
+    }
+  }
+  if(out.length) return out;
+  for(k=0;k<D;k++){
+    var ws2=pageWords(k);
+    for(i=0;i<ws2.length;i++){
+      if(testStatusOf(ws2[i][0])==='m') continue;
+      out.push(ws2[i]);
+    }
+  }
+  return out;
+}
+function applyTestCount(){ // 「应用」：保存当前数量设置，并按该数量从下一个未测试的单词开始出题
+  var el=document.getElementById('testCountCustom');
+  var v=el? parseInt(el.value,10) : NaN;
+  if(isFinite(v) && v>0){ st.testCountPref=v; save(); }
+  startTest();
 }
 function startTest(){
   testMode='choice'; testIdx=0; testOk=0; testAnsShown=false; testState=[]; testSrc=''; loopWrong=false; reinforceMode=false; testSeen=[];
   var sel=document.getElementById('testDaySel');
-  var day=(sel && sel.value!=='')? Number(sel.value) : curPage;
-  if(!(day>=0 && day<days())) day=curPage;
+  var day=(sel && sel.value!=='')? Number(sel.value) : 0;
+  if(!(day>=0 && day<days())) day=0;
   dayTestDay=day;
-  var dayWords=pageWords(day);
-  if(!dayWords.length){
-    alert('所选天数没有单词，请先切换到有单词的页面再测试。');
-    return;
-  }
-  dayTestTotal=dayWords.length;
-  dayTestMastered=dayWords.filter(function(it){ return testStatusOf(it[0])==='m'; }).length;
-  // 断点续测：所选天存在未完成的进行中测试时，恢复现场从上次位置继续
-  if(testRunResume(day)){
-    document.getElementById('tResult').style.display='none';
-    document.getElementById('testCard').style.display='block';
-    renderTest();
-    return;
-  }
-  var uws=dayWords.filter(function(it){ return testStatusOf(it[0])!=='m'; });
-  if(!uws.length){
-    alert('本组单词已全部掌握，无需重测');
-    return;
-  }
   var n=getTestCount();
-  var pool=shuffle(uws.slice());
-  if(isFinite(n) && n>0 && n<pool.length) pool=pool.slice(0,n);
-  testRunClearDay(day); // 仅清除当前所选天的旧进度，其他天进度保留
+  testGoalN=n;
+  // 不续接旧断点：每次都从"下一个未测试的单词"按每日词序重新取题
+  var all=seqTestPool(day);
+  if(!all.length){
+    alert('全部单词已判定掌握，无需再测');
+    return;
+  }
+  var pool=(isFinite(n) && n>0 && n<all.length)? all.slice(0,n) : all.slice();
+  dayTestTotal=pool.length; dayTestMastered=0;
+  testRunClearDay(day); // 清除该起点天的旧进度记录
   document.getElementById('tResult').style.display='none';
   document.getElementById('testCard').style.display='block';
   testQ=pool;
@@ -983,14 +1002,20 @@ function autoMark(num, s){
   if(s==='m' && st.wrong && st.wrong[num]){ delete st.wrong[num]; }
   save();
 }
-// —— 测试独立记忆状态（st.testMem，与背诵板块 st.status 完全分离）——
+// —— 测试记忆状态（st.testMem）：连对计数独立，但每次写入同步到背诵板块 st.status，
+// 测试过的词自动进入背诵与记忆管理 ——
 // testMem[num] = {s:'u'|'m', streak:n}；s==='m' 表示测试已掌握（跳过作答）；s==='u' 的 streak 为连续答对次数
 function testMemGet(num){ var t=st.testMem&&st.testMem[num]; return t||null; }
 function testStatusOf(num){ var t=testMemGet(num); return t? t.s : ''; }
 function testMemWrite(num, s, streak){
   if(!st.testMem) st.testMem={};
   st.testMem[num]={s:s, streak:(s==='m')?0:(streak||0)};
+  // 测试过的词同步写入背诵/记忆管理状态：判掌握→'m'；答错或未满连对→'u'（原有的"需复习"保留）
+  if(!st.status) st.status={};
+  if(s==='m'){ st.status[num]='m'; if(st.wrong && st.wrong[num]) delete st.wrong[num]; }
+  else if(!st.status[num] || st.status[num]==='m'){ st.status[num]='u'; }
   save();
+  try{ renderStats(); }catch(e){}
 }
 function testStreakUp(num){ // 答对：连对+1，达5次标已掌握
   var t=testMemGet(num)||{s:'u',streak:0};
@@ -1006,33 +1031,12 @@ function testRunSave(day){
   var nums=testQ.map(function(it){ return it[0]; });
   var ni=0; while(ni<testState.length && testState[ni] && testState[ni].answered) ni++;
   if(!st.testRun || typeof st.testRun!=='object') st.testRun={};
-  st.testRun[day]={q:nums, idx:ni, state:testState.slice(), ok:testOk};
+  st.testRun[day]={q:nums, idx:ni, state:testState.slice(), ok:testOk, n:testGoalN};
   save();
 }
 function testRunClearDay(day){
   if(st.testRun && st.testRun[day]) delete st.testRun[day];
   save();
-}
-function testRunResume(day){
-  var r=(st.testRun && st.testRun[day])||null;
-  if(!r || !r.q || !r.q.length || r.idx>=r.q.length) return false;
-  // 剩余词池从原位置开始，过滤掉中途已判定掌握（testMem 中为 m）的词，保持原顺序
-  var q2=[], st2=[];
-  for(var i=0;i<r.q.length;i++){
-    if(testStatusOf(r.q[i])==='m') continue;
-    q2.push(r.q[i]);
-    st2.push((r.state&&r.state[i])||null);
-  }
-  var ok2=0, idx2=0;
-  while(idx2<st2.length && st2[idx2] && st2[idx2].answered){
-    if(st2[idx2].right) ok2++;
-    idx2++;
-  }
-  if(idx2>=q2.length) return false; // 剩余词已全部作答（无需续测）
-  var byNum={}; DATA.forEach(function(d){ byNum[d[0]]=d; });
-  testQ=q2.map(function(num){ return byNum[num]; });
-  testState=st2; testOk=ok2; testIdx=idx2;
-  return true;
 }
 function finishTest(){
   document.getElementById('testCard').style.display='none';
@@ -1076,8 +1080,8 @@ function finishTest(){
     return '<div style="flex:1;min-width:160px;border:1px solid #eef1f6;border-radius:8px;padding:8px;margin:4px"><div style="font-weight:700;font-size:13px;color:'+col+';margin-bottom:4px">'+title+'（'+arr.length+'）</div>'+(hint?'<div style="font-size:11px;color:#8a93a5;margin-bottom:4px">'+hint+'</div>':'')+'<div style="max-height:180px;overflow:auto">'+body+'</div></div>';
   }
   var catHtml = '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:10px">'
-    + markListHtml(reinforceMode?'已判定掌握':(dayMode?'答对 · 连对中':'答对 · 已掌握'), okL, '#27ae60', reinforceMode?'连续答对3次即判定，仍在池中循环巩固':(dayMode?'连续答对5次即标为"已掌握"，此后不再重复测试':'已自动标记为"已掌握"，不再出现在测试中'))
-    + markListHtml(reinforceMode?'待巩固 · 未掌握':(dayMode?'答错 · 未掌握':'答错 · 未掌握'), rL, '#e67e22', reinforceMode?'连对未满3次或答错过，已标为"未掌握"，可继续训练':(dayMode?'已标为"未掌握"，需连续答对5次，答错清零重来':'已自动标记为"未掌握"，可在背诵板块继续强化'))
+    + markListHtml(reinforceMode?'已判定掌握':'答对 · 连对中', okL, '#27ae60', reinforceMode?'连续答对3次即判定，仍在池中循环巩固':'连续答对5次即标为"已掌握"，此后不再重复测试')
+    + markListHtml(reinforceMode?'待巩固 · 未掌握':'答错 · 未掌握', rL, '#e67e22', reinforceMode?'连对未满3次或答错过，已标为"未掌握"，可继续训练':'已标为"未掌握"，需连续答对5次，答错清零重来')
     + '</div>';
   res.innerHTML='<div class="score">'+(reinforceMode?(mastered+' 已掌握 / 共遇到 '+testSeen.length+' 个'):(testOk+' / '+testQ.length))+'</div>'
     +'<div style="color:#5a6472;margin:6px 0">'+(reinforceMode?('正确 '+testOk+' 次 · 正确率 '+pct+'%'):('得分 '+testOk+' · 正确率 '+pct+'%'))+'</div>'
