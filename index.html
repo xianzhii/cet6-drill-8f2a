@@ -243,8 +243,9 @@ button{font-size:13px;cursor:pointer;border-radius:8px}
 <span style="font-size:12px;color:#8a93a5">本次测试数量：</span>
 <input id="testCountCustom" type="number" min="1" max="1933" step="1" style="width:76px;padding:3px 6px;border:1px solid #d8dee8;border-radius:6px;font-size:13px" placeholder="自定义">
 <button class="btn" onclick="applyTestCount()" style="font-size:12px;padding:4px 10px">应用</button>
+<button class="btn ghost" onclick="resetTestProgress()" style="font-size:12px;padding:4px 10px">重置测试进度</button>
 </div>
-<div class="hint-tip">测试按每日词序出题：默认从第 1 天第 1 词起，依次取"还没测试过"的单词，跨天往后推进；改完"本次测试数量"点"应用"即按新数量出题，且永远从下一个未测试的单词开始（测过的词不再重复出现）。答题结果实时保存：答对累计连对 5 次判"已掌握"，答错标"未掌握"（连对清零重来）。"强化训练"仍以全部未掌握+需复习单词为题池，按数量随机抽取。拼写训练保留在背诵板块，测试仅提供"单词选中文释义"。</div>
+<div class="hint-tip">测试按每日词序出题：默认从第 1 天第 1 词起，依次取"还没测试过"的单词，跨天往后推进；改完"本次测试数量"点"应用"即按新数量出题，且永远从下一个未测试的单词开始（测过的词不再重复出现）。想从头再来点"重置测试进度"，清空答题记录后从第 1 天第 1 个单词 survey 重新开始。答题结果实时保存：答对即判"已掌握"（此后不再出现该词），答错标"未掌握"（下次再答对即转"已掌握"）。"强化训练"仍以全部未掌握+需复习单词为题池，按数量随机抽取。拼写训练保留在背诵板块，测试仅提供"单词选中文释义"。</div>
 <div class="qcard" id="testCard" style="display:none">
 <div class="qpos" id="tPos"></div>
 <div class="hint" id="tQ" style="font-size:22px;min-height:30px"></div>
@@ -797,6 +798,16 @@ function applyTestCount(){ // 「应用」：保存当前数量设置，并按�
   if(isFinite(v) && v>0){ st.testCountPref=v; save(); }
   startTest();
 }
+function resetTestProgress(){ // 「重置测试进度」：清空已测记录，回到第 1 天第 1 个单词 survey 重新开始
+  if(!confirm('重置测试进度：将清空所有已测单词的答题记录与各天测试进度，测试从第 1 天第 1 个单词 survey 重新开始。背诵板块与记忆管理中已有的标记保留。确定重置？')) return;
+  st.testMem={};
+  st.testRun={};
+  save();
+  try{ renderStats(); }catch(e){}
+  var sel=document.getElementById('testDaySel');
+  if(sel) sel.value='0';
+  startTest();
+}
 function startTest(){
   testMode='choice'; testIdx=0; testOk=0; testAnsShown=false; testState=[]; testSrc=''; loopWrong=false; reinforceMode=false; testSeen=[];
   var sel=document.getElementById('testDaySel');
@@ -947,8 +958,8 @@ function chooseOpt(btn, opt, it){
       refreshStreak(it[0]);
     } else {
       if(dayTestTotal>0){
-        var c=testStreakUp(it[0]);
-        feed.textContent = (c>=5) ? '正确！连对5次，已判定"已掌握"，不再重复测试' : '正确！已连对'+c+'次，还需'+(5-c)+'次';
+        testStreakUp(it[0]);
+        feed.textContent = '正确！已判定"已掌握"，不再重复测试';
       } else {
         feed.textContent='正确！已标记"已掌握"';
         if(testSrc==='wrong') removeWrong(it[0]);
@@ -967,7 +978,7 @@ function chooseOpt(btn, opt, it){
     } else {
       if(dayTestTotal>0){
         testResetStreak(it[0]);
-        feed.textContent='错误，正确答案：'+it[3]+'（连对已清零，需重新连对5次）';
+        feed.textContent='错误，正确答案：'+it[3]+'（已标记"未掌握"，再答对即判"已掌握"）';
       } else {
         if(testSrc==='') autoMark(it[0],'u');
         feed.textContent='错误，正确答案：'+it[3]+'（已标记"未掌握"）';
@@ -1017,11 +1028,9 @@ function testMemWrite(num, s, streak){
   save();
   try{ renderStats(); }catch(e){}
 }
-function testStreakUp(num){ // 答对：连对+1，达5次标已掌握
-  var t=testMemGet(num)||{s:'u',streak:0};
-  var c=(t.s==='m')?5:(t.streak||0)+1;
-  if(c>=5){ testMemWrite(num,'m',0); return 5; }
-  testMemWrite(num,'u',c); return c;
+function testStreakUp(num){ // 答对：直接判定已掌握（不再要求连对累积）
+  testMemWrite(num,'m',0);
+  return 5;
 }
 function testResetStreak(num){ // 答错：清零重来
   testMemWrite(num,'u',0);
@@ -1080,8 +1089,8 @@ function finishTest(){
     return '<div style="flex:1;min-width:160px;border:1px solid #eef1f6;border-radius:8px;padding:8px;margin:4px"><div style="font-weight:700;font-size:13px;color:'+col+';margin-bottom:4px">'+title+'（'+arr.length+'）</div>'+(hint?'<div style="font-size:11px;color:#8a93a5;margin-bottom:4px">'+hint+'</div>':'')+'<div style="max-height:180px;overflow:auto">'+body+'</div></div>';
   }
   var catHtml = '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:10px">'
-    + markListHtml(reinforceMode?'已判定掌握':'答对 · 连对中', okL, '#27ae60', reinforceMode?'连续答对3次即判定，仍在池中循环巩固':'连续答对5次即标为"已掌握"，此后不再重复测试')
-    + markListHtml(reinforceMode?'待巩固 · 未掌握':'答错 · 未掌握', rL, '#e67e22', reinforceMode?'连对未满3次或答错过，已标为"未掌握"，可继续训练':'已标为"未掌握"，需连续答对5次，答错清零重来')
+    + markListHtml(reinforceMode?'已判定掌握':'答对 · 已掌握', okL, '#27ae60', reinforceMode?'连续答对3次即判定，仍在池中循环巩固':'答对即标为"已掌握"，此后不再重复测试')
+    + markListHtml(reinforceMode?'待巩固 · 未掌握':'答错 · 未掌握', rL, '#e67e22', reinforceMode?'连对未满3次或答错过，已标为"未掌握"，可继续训练':'已标为"未掌握"，下次答对即转"已掌握"')
     + '</div>';
   res.innerHTML='<div class="score">'+(reinforceMode?(mastered+' 已掌握 / 共遇到 '+testSeen.length+' 个'):(testOk+' / '+testQ.length))+'</div>'
     +'<div style="color:#5a6472;margin:6px 0">'+(reinforceMode?('正确 '+testOk+' 次 · 正确率 '+pct+'%'):('得分 '+testOk+' · 正确率 '+pct+'%'))+'</div>'
